@@ -4,7 +4,7 @@
 // This program copies game/ and screenshots/ beside this file into /output
 // (MAKEFUN_OUTPUT_DIR stands in outside the grader) and writes the dossier
 // the judge reads, using the kit's vendored buildDossier unchanged.
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
@@ -29,6 +29,19 @@ const caps = {
   game_path_max_bytes: 1000,
 };
 
+// Fail loudly here rather than at the gate if the hand-in is incomplete:
+// the judge needs the cover screenshot first and 3-4 shots in total.
+const shots = readdirSync(join(out, 'screenshots')).filter((n) => !n.startsWith('.')).sort();
+if (shots.length < 3 || shots.length > 4) {
+  throw new Error(`expected 3-4 screenshots, found ${shots.length}: ${shots.join(', ')}`);
+}
+if (!existsSync(join(out, 'game', 'index.html'))) {
+  throw new Error('game/index.html missing from the hand-in');
+}
+
 const dossier = buildDossier(out, caps);
 writeFileSync(join(out, 'dossier.json'), dossier);
-console.log(`Ember & Tide handed in: dossier.json ${Buffer.byteLength(dossier)} bytes`);
+console.log(
+  `Ember & Tide handed in: dossier.json ${Buffer.byteLength(dossier)} bytes, `
+  + `${shots.length} screenshots, cover ${shots[0]}`,
+);
